@@ -141,7 +141,9 @@ export default function ChatMessageComponent({ message }: Props) {
                   );
                 },
               }}
-            />
+            >
+              {message.content}
+            </ReactMarkdown>
             {message.isStreaming && (
               <span className="inline-block w-2 h-4 bg-orion-accent-blue animate-pulse ml-0.5 align-middle" />
             )}

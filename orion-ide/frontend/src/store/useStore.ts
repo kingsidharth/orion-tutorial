@@ -55,6 +55,7 @@ interface AppState {
   chatMessages: ChatMessage[]
   addChatMessage: (msg: Partial<ChatMessage> & { role: string; content: string }) => void
   appendToLastMessage: (content: string) => void
+  finishLastMessage: () => void
   clearChat: () => void
   chatLoading: boolean
   setChatLoading: (loading: boolean) => void
@@ -187,6 +188,12 @@ const useStore = create<AppState>((set, get) => ({
       last.content += content
       msgs[msgs.length - 1] = last
     }
+    return { chatMessages: msgs }
+  }),
+  // Clears the streaming cursor on the last message once its reply has ended.
+  finishLastMessage: () => set((s) => {
+    const msgs = [...s.chatMessages]
+    if (msgs.length > 0) msgs[msgs.length - 1] = { ...msgs[msgs.length - 1], isStreaming: false }
     return { chatMessages: msgs }
   }),
   clearChat: () => set({ chatMessages: [] }),
