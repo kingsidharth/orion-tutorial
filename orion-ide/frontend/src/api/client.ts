@@ -100,6 +100,15 @@ export async function sendChatMessage(
     body: JSON.stringify({ messages, model, api_key: apiKey })
   })
 
+  // A missing key (401) or a bad request (422) comes back as JSON, not a stream.
+  if (!res.ok) {
+    const body = await res.json().catch(() => ({}))
+    const detail = typeof body.detail === 'string' ? body.detail : `request failed (${res.status})`
+    onError?.(detail)
+    onDone?.()
+    return
+  }
+
   const reader = res.body?.getReader()
   if (!reader) return
 

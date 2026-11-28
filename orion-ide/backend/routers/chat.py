@@ -27,19 +27,26 @@ async def chat(
     messages = [{"role": m.role, "content": m.content} for m in request.messages]
 
     async def event_generator():
-        async for event in graph.astream_events(
-            {"messages": messages},
-            version="v2",
-        ):
-            kind = event["event"]
-            if kind == "on_chat_model_stream":
-                content = event["data"]["chunk"].content
-                if content:
-                    yield f"data: {json.dumps({'type': 'token', 'content': content})}\n\n"
-            elif kind == "on_tool_start":
-                yield f"data: {json.dumps({'type': 'tool_start', 'name': event['name'], 'args': event['data'].get('input', {})})}\n\n"
-            elif kind == "on_tool_end":
-                yield f"data: {json.dumps({'type': 'tool_end', 'name': event['name'], 'result': str(event['data'].get('output', ''))})}\n\n"
+        # The response is already 200 once streaming starts, so a model failure
+        # (bad key, no credit, unknown model) must travel as an SSE event or the
+        # chat just goes blank. Same pattern as routers/agent.py.
+        try:
+            async for event in graph.astream_events(
+                {"messages": messages},
+                version="v2",
+            ):
+                kind = event["event"]
+                if kind == "on_chat_model_stream":
+                    content = event["data"]["chunk"].content
+                    if content:
+                        yield f"data: {json.dumps({'type': 'token', 'content': content})}\n\n"
+                elif kind == "on_tool_start":
+                    yield f"data: {json.dumps({'type': 'tool_start', 'name': event['name'], 'args': event['data'].get('input', {})})}\n\n"
+                elif kind == "on_tool_end":
+                    yield f"data: {json.dumps({'type': 'tool_end', 'name': event['name'], 'result': str(event['data'].get('output', ''))})}\n\n"
+        except Exception as exc:  # noqa: BLE001 - the UI shows whatever went wrong
+            yield f"data: {json.dumps({'type': 'error', 'message': str(exc)})}\n\n"
+            return
         yield f"data: {json.dumps({'type': 'done'})}\n\n"
 
     return StreamingResponse(event_generator(), media_type="text/event-stream")

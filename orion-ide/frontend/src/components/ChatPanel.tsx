@@ -7,7 +7,7 @@ import ChatMessageComponent from './ChatMessage';
 export default function ChatPanel() {
   const {
     apiKey, setApiKey, serverHasKey, setKeySetupOpen, selectedModel, setSelectedModel, availableModels,
-    chatMessages, addChatMessage, appendToLastMessage, clearChat,
+    chatMessages, addChatMessage, appendToLastMessage, finishLastMessage, clearChat,
     chatLoading, setChatLoading,
   } = useStore();
   const hasKey = Boolean(apiKey) || serverHasKey;
@@ -55,9 +55,13 @@ export default function ChatPanel() {
       (token) => appendToLastMessage(token),
       (name) => appendToLastMessage(`\n\n**Tool:** ${name}\n`),
       (_name, result) => appendToLastMessage(`\n${result}\n`),
-      () => setChatLoading(false),
+      () => {
+        finishLastMessage();
+        setChatLoading(false);
+      },
       (err) => {
         appendToLastMessage(`\n\n*Error: ${err}*`);
+        finishLastMessage();
         setChatLoading(false);
       }
     );
